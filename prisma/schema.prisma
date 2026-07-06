@@ -1,0 +1,330 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  CUSTOMER
+  KITCHEN
+  STAFF
+  MANAGER
+  ADMIN
+}
+
+enum OrderStatus {
+  PLACED
+  CONFIRMED
+  PREPARING
+  READY
+  OUT_FOR_DELIVERY
+  COMPLETED
+  CANCELLED
+}
+
+enum OrderType {
+  DELIVERY
+  PICKUP
+  DINE_IN
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  REFUNDED
+}
+
+enum ReservationStatus {
+  PENDING
+  CONFIRMED
+  SEATED
+  COMPLETED
+  CANCELLED
+}
+
+enum CouponType {
+  PERCENT
+  FLAT
+}
+
+enum ChatSender {
+  CUSTOMER
+  AGENT
+  BOT
+}
+
+enum ChatStatus {
+  OPEN
+  WAITING
+  CLOSED
+}
+
+enum ReviewStatus {
+  PUBLISHED
+  PENDING
+  REMOVED
+}
+
+model User {
+  id                String               @id @default(cuid())
+  name              String
+  email             String               @unique
+  emailVerified     DateTime?
+  passwordHash      String
+  role              Role                 @default(CUSTOMER)
+  phone             String?
+  image             String?
+  loyaltyPoints     Int                  @default(0)
+  tier              String               @default("Bronze")
+  notificationPrefs Json?
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @updatedAt
+  addresses         Address[]
+  orders            Order[]
+  reservations      Reservation[]
+  reviews           Review[]
+  loyaltyLedger     LoyaltyTransaction[]
+  chatSessions      ChatSession[]
+  staffProfile      StaffProfile?
+  shifts            StaffShift[]
+}
+
+model Address {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  label      String
+  line1      String
+  line2      String?
+  city       String
+  state      String
+  postalCode String
+  latitude   Float?
+  longitude  Float?
+  isDefault  Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  orders     Order[]
+}
+
+model Category {
+  id        String     @id @default(cuid())
+  name      String     @unique
+  sortOrder Int        @default(0)
+  items     MenuItem[]
+}
+
+model MenuItem {
+  id              String      @id @default(cuid())
+  categoryId      String
+  category        Category    @relation(fields: [categoryId], references: [id])
+  name            String
+  slug            String      @unique
+  description     String
+  longDescription String
+  price           Decimal     @db.Decimal(10, 2)
+  rating          Float       @default(0)
+  reviewCount     Int         @default(0)
+  image           String
+  ingredients     String[]
+  dietary         String[]
+  calories        Int?
+  spiceLevel      Int         @default(0)
+  prepMinutes     Int         @default(15)
+  popular         Boolean     @default(false)
+  featured        Boolean     @default(false)
+  isNew           Boolean     @default(false)
+  available       Boolean     @default(true)
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+  orderItems      OrderItem[]
+  reviews         Review[]
+}
+
+model Cart {
+  id        String     @id @default(cuid())
+  userId    String?
+  sessionId String?
+  items     CartItem[]
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+}
+
+model CartItem {
+  id             String   @id @default(cuid())
+  cartId         String
+  cart           Cart     @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  menuItemId     String
+  quantity       Int
+  unitPrice      Decimal  @db.Decimal(10, 2)
+  customizations Json?
+}
+
+model Order {
+  id                String        @id
+  userId            String
+  user              User          @relation(fields: [userId], references: [id])
+  addressId         String?
+  address           Address?      @relation(fields: [addressId], references: [id])
+  type              OrderType
+  status            OrderStatus   @default(PLACED)
+  subtotal          Decimal       @db.Decimal(10, 2)
+  tax               Decimal       @db.Decimal(10, 2)
+  deliveryFee       Decimal       @db.Decimal(10, 2)
+  tip               Decimal       @db.Decimal(10, 2)
+  discount          Decimal       @db.Decimal(10, 2)
+  total             Decimal       @db.Decimal(10, 2)
+  couponId          String?
+  coupon            Coupon?       @relation(fields: [couponId], references: [id])
+  scheduledFor      DateTime
+  etaMinutes        Int           @default(20)
+  paymentStatus     PaymentStatus @default(PENDING)
+  paymentProvider   String        @default("STRIPE")
+  stripeSessionId   String?
+  deliveryLatitude  Float?
+  deliveryLongitude Float?
+  driverName        String?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+  items             OrderItem[]
+}
+
+model OrderItem {
+  id             String   @id @default(cuid())
+  orderId        String
+  order          Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  menuItemId     String
+  menuItem       MenuItem @relation(fields: [menuItemId], references: [id])
+  name           String
+  quantity       Int
+  price          Decimal  @db.Decimal(10, 2)
+  customizations Json?
+}
+
+model Reservation {
+  id          String            @id
+  userId      String
+  user        User              @relation(fields: [userId], references: [id])
+  tableId     String
+  table       RestaurantTable   @relation(fields: [tableId], references: [id])
+  date        DateTime
+  time        String
+  partySize   Int
+  status      ReservationStatus @default(CONFIRMED)
+  requests    String?
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+}
+
+model RestaurantTable {
+  id           String        @id
+  name         String
+  capacity     Int
+  zone         String
+  reservations Reservation[]
+}
+
+model Coupon {
+  id            String     @id @default(cuid())
+  code          String     @unique
+  type          CouponType
+  value         Decimal    @db.Decimal(10, 2)
+  expiresAt     DateTime
+  usageLimit    Int
+  used          Int        @default(0)
+  minOrderValue Decimal    @db.Decimal(10, 2)
+  active        Boolean    @default(true)
+  orders        Order[]
+}
+
+model LoyaltyTransaction {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  points      Int
+  description String
+  orderId     String?
+  createdAt   DateTime @default(now())
+}
+
+model Review {
+  id         String       @id @default(cuid())
+  userId     String
+  user       User         @relation(fields: [userId], references: [id])
+  menuItemId String?
+  menuItem   MenuItem?    @relation(fields: [menuItemId], references: [id])
+  rating     Int
+  title      String
+  body       String
+  status     ReviewStatus @default(PENDING)
+  response   String?
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+}
+
+model ChatSession {
+  id            String        @id
+  userId        String?
+  user          User?         @relation(fields: [userId], references: [id])
+  customerName  String
+  email         String
+  status        ChatStatus    @default(WAITING)
+  assignedAgent String?
+  messages      ChatMessage[]
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+}
+
+model ChatMessage {
+  id        String      @id @default(cuid())
+  sessionId String
+  session   ChatSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  sender    ChatSender
+  senderName String
+  body      String
+  createdAt DateTime    @default(now())
+}
+
+model StaffProfile {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  phone     String?
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+}
+
+model StaffShift {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  startsAt  DateTime
+  endsAt    DateTime
+  station   String
+  notes     String?
+}
+
+model DeliveryZone {
+  id           String  @id @default(cuid())
+  name         String  @unique
+  fee          Decimal @db.Decimal(10, 2)
+  etaMinutes   Int
+  minimumOrder Decimal @db.Decimal(10, 2)
+  active       Boolean @default(true)
+}
+
+model RestaurantSetting {
+  id                  String   @id @default("settings")
+  name                String
+  phone               String
+  email               String
+  address             String
+  hours               Json
+  taxRate             Float
+  deliveryRadiusMiles Int
+  mapEmbed            String
+  updatedAt           DateTime @updatedAt
+}

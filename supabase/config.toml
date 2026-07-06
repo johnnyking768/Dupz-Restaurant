@@ -1,0 +1,20 @@
+# Retained for Supabase CLI migration metadata only.
+# The app connects to the hosted project configured in .env.
+project_id = "dupz-restaurant"
+
+[auth]
+enabled = true
+site_url = "http://localhost:3000"
+additional_redirect_urls = ["http://localhost:3000/auth/callback"]
+jwt_expiry = 3600
+enable_signup = true
+enable_anonymous_sign_ins = false
+
+[auth.email]
+enable_signup = true
+double_confirm_changes = true
+enable_confirmations = true
+
+[storage]
+enabled = true
+file_size_limit = "10MiB"
